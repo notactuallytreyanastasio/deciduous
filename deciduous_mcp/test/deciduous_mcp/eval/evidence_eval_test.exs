@@ -179,6 +179,47 @@ defmodule DeciduousMcp.Eval.EvidenceEvalTest do
     assert lean.semantic_verdict =~ "human review"
   end
 
+  test "sandbox runner permits isolated container hosts but requires the sandbox pool" do
+    EvidenceEval.ensure_sandbox!(hostname: "db", pool: Ecto.Adapters.SQL.Sandbox)
+
+    assert_raise ArgumentError, ~r/requires the SQL sandbox/, fn ->
+      EvidenceEval.ensure_sandbox!(hostname: "localhost", pool: DBConnection.ConnectionPool)
+    end
+  end
+
+  test "task refuses non-loopback hosts and URL overrides" do
+    for host <- ["localhost", "127.0.0.1", "::1"] do
+      Mix.Tasks.Deciduous.EvidenceEval.guard_database!(hostname: host)
+    end
+
+    for config <- [
+          [hostname: "db"],
+          [hostname: "remote.example"],
+          [],
+          [hostname: "localhost", url: "postgres://remote.example/test"]
+        ] do
+      assert_raise Mix.Error, ~r/only a local test database/, fn ->
+        Mix.Tasks.Deciduous.EvidenceEval.guard_database!(config)
+      end
+    end
+  end
+
+  test "runtime guard rechecks a database host overridden by loaded configuration" do
+    original = Application.fetch_env!(:deciduous_mcp, DeciduousMcp.Repo)
+
+    try do
+      Application.put_env(:deciduous_mcp, DeciduousMcp.Repo, hostname: "localhost")
+      Mix.Tasks.Deciduous.EvidenceEval.guard_runtime!()
+      Application.put_env(:deciduous_mcp, DeciduousMcp.Repo, hostname: "remote.example")
+
+      assert_raise Mix.Error, ~r/only a local test database/, fn ->
+        Mix.Tasks.Deciduous.EvidenceEval.guard_runtime!()
+      end
+    after
+      Application.put_env(:deciduous_mcp, DeciduousMcp.Repo, original)
+    end
+  end
+
   defp graph do
     %{
       "nodes" => [

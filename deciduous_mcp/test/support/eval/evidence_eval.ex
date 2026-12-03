@@ -352,12 +352,11 @@ defmodule DeciduousMcp.Eval.EvidenceEval do
   defp digest(value),
     do: :crypto.hash(:sha256, Jason.encode!(value)) |> Base.encode16(case: :lower)
 
-  defp ensure_sandbox! do
-    unless Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
+  @doc false
+  def ensure_sandbox!(config \\ Repo.config()) do
+    # Test suites may use a named container on an isolated Docker network.
+    # The user-facing Mix task separately restricts its database to loopback.
+    unless config[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: raise(ArgumentError, "evidence eval requires the SQL sandbox")
-
-    # Refuse a manually configured sandbox pool that still targets a remote DB.
-    unless Repo.config()[:hostname] in ["localhost", "127.0.0.1", "::1"],
-      do: raise(ArgumentError, "evidence eval requires a local database host")
   end
 end

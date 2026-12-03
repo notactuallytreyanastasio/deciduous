@@ -33,11 +33,6 @@ defmodule Mix.Tasks.Deciduous.EvidenceEval do
       unless opts[key], do: Mix.raise("missing --#{key}")
     end)
 
-    host = Application.get_env(:deciduous_mcp, DeciduousMcp.Repo)[:hostname]
-
-    unless host in ["localhost", "127.0.0.1", "::1"],
-      do: Mix.raise("only a local test database is allowed")
-
     output = Path.expand(opts[:json])
     repo_root = Mix.Project.project_file() |> Path.dirname() |> Path.dirname() |> Path.expand()
 
@@ -63,6 +58,7 @@ defmodule Mix.Tasks.Deciduous.EvidenceEval do
     guard_runtime!()
     Mix.Task.run("app.start")
     repo = DeciduousMcp.Repo
+    guard_database!(repo.config())
     Ecto.Adapters.SQL.Sandbox.mode(repo, :manual)
 
     owner =
@@ -94,5 +90,17 @@ defmodule Mix.Tasks.Deciduous.EvidenceEval do
          Application.get_env(:deciduous_mcp, :command) not in [nil, ""] do
       Mix.raise("evidence eval refuses env files and database preparation/command settings")
     end
+
+    guard_database!(Application.get_env(:deciduous_mcp, DeciduousMcp.Repo, []))
+  end
+
+  @doc false
+  def guard_database!(config) do
+    loopback = ["localhost", "127.0.0.1", "::1"]
+    url = config[:url]
+
+    unless config[:hostname] in loopback and
+             (is_nil(url) or (is_binary(url) and URI.parse(url).host in loopback)),
+           do: Mix.raise("only a local test database is allowed")
   end
 end
