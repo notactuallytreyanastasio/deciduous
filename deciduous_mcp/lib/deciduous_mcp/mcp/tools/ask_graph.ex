@@ -29,12 +29,17 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
   any other type, except on a history question. Without them (and without
   the deployment settings in `DeciduousMcp.MCP.ReadDefaults`) the answer is
   what it always was, plus `detail` and `retired_omitted`.
+
+  `evidence_mode: "preserve"` is an opt-in projection. It keeps retired
+  observations in supporting context even when they are excluded as result
+  candidates, reports the context omitted by a lean cap, and gives explicit
+  expansion calls. It never infers current applicability from node status.
   """
   use DeciduousMcp.MCP.Component, type: :tool
 
   import Ecto.Query
-  alias DeciduousMcp.MCP.{ReadDefaults, Scope}
-  alias DeciduousMcp.Graph.{Nodes, Related, Retrieval}
+  alias DeciduousMcp.MCP.{EvidenceProjection, ReadDefaults, Scope}
+  alias DeciduousMcp.Graph.{Nodes, Related, Retrieval, Workspaces}
   alias DeciduousMcp.Repo
   alias DeciduousMcp.Schema.{Node, Edge}
 
@@ -93,7 +98,18 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
                 "left out of the results and of each result's edges, except for history questions " <>
                 "(pivot, superseded, replaced, trace), which always keep them. Decisions and every " <>
                 "other type are kept whatever their status. retired_omitted says how many results " <>
-                "were left out. Default: true unless the server says otherwise."
+                "were left out. With evidence_mode preserve, the filter applies only to result " <>
+                "candidates, not their supporting edges. Default: true unless the server says otherwise."
+          },
+          evidence_mode: %{
+            type: "string",
+            enum: ["legacy", "preserve"],
+            description:
+              "'legacy' (default) keeps the existing response. 'preserve' separates result " <>
+                "candidates from supporting context: retired observations may be excluded as " <>
+                "candidates but remain available as labeled evidence in context. Lean context " <>
+                "prioritizes choices, dependencies and revisits, reports omissions, and supplies " <>
+                "show_node expansion calls. It does not establish which decisions apply today."
           }
         },
         required: ["question"]
@@ -116,6 +132,7 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
 
     view = %{
       detail: args["detail"] || ReadDefaults.detail(),
+      evidence_mode: args["evidence_mode"] || "legacy",
       include_retired:
         if(is_boolean(args["include_retired"]),
           do: args["include_retired"],
@@ -127,14 +144,18 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
     # share a file path or commit with the frontier, read from metadata
     # rather than stored as edges.
     case Retrieval.run(workspace_id, question, scope: scope, extra_routes: [Related.route()]) do
-      {:ok, r} -> {:ok, Jason.encode!(render(question, scope, include_context, view, r))}
-      {:error, message} -> {:error, %{code: -1, message: message}}
+      {:ok, r} ->
+        {:ok, Jason.encode!(render(question, scope, include_context, view, r, workspace_id))}
+
+      {:error, message} ->
+        {:error, %{code: -1, message: message}}
     end
   end
 
-  defp render(question, scope, include_context, view, r) do
+  defp render(question, scope, include_context, view, r, workspace_id) do
     # A history question is asking for exactly what retiring hides.
     keep_retired? = view.include_retired or history?(r)
+    preserve? = view.evidence_mode == "preserve"
 
     {hits, dropped} =
       Retrieval.ordered(r)
@@ -144,10 +165,22 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
 
     context =
       if include_context,
-        do: context_for(Enum.map(hits, & &1.node.id), keep_retired?),
+        do: context_for(Enum.map(hits, & &1.node.id), keep_retired?, preserve?),
         else: %{}
 
     lean? = view.detail == "lean"
+
+    # Resolve names from the returned nodes, not the caller's workspace
+    # argument: the header can pin another workspace and '*' spans many.
+    workspaces =
+      if preserve? do
+        hits
+        |> Enum.map(& &1.node)
+        |> Repo.preload(:workspace)
+        |> Map.new(&{&1.id, &1.workspace.name})
+      else
+        %{}
+      end
 
     results =
       Enum.map(hits, fn hit ->
@@ -170,6 +203,17 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
         base = if lean?, do: lean_description(base), else: base
 
         cond do
+          preserve? ->
+            EvidenceProjection.result(
+              base,
+              node,
+              Map.fetch!(workspaces, node.id),
+              Map.get(context, node.id, {[], []}),
+              lean: lean?,
+              include_context: include_context,
+              edge_limit: @lean_edges
+            )
+
           not include_context ->
             base
 
@@ -192,7 +236,7 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
         end
       end)
 
-    %{
+    answer = %{
       question: question,
       result_count: length(results),
       type_breakdown: results |> Enum.frequencies_by(& &1.node_type),
@@ -211,6 +255,37 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
       detail: view.detail,
       retired_omitted: length(dropped)
     }
+
+    if preserve? do
+      Map.merge(answer, %{
+        evidence_mode: "preserve",
+        candidate_omissions: %{retired_notes: length(dropped)},
+        applicability: "not_inferred",
+        evidence_expansion: %{
+          tool: "ask_graph",
+          arguments: %{
+            question: question,
+            scope: scope,
+            workspace: expansion_workspace(workspace_id),
+            detail: "full",
+            include_context: true,
+            include_retired: true,
+            evidence_mode: "preserve"
+          }
+        }
+      })
+    else
+      answer
+    end
+  end
+
+  # Per-result show_node handles are always precise. The rerun scope is
+  # supplied separately by do_call so an empty result cannot widen it.
+  defp expansion_workspace(:global), do: "*"
+
+  defp expansion_workspace(workspace_id) do
+    {:ok, workspace} = Workspaces.get_workspace(workspace_id)
+    workspace.name
   end
 
   defp history?(r), do: Enum.any?(r.routes, &(&1.name == "history"))
@@ -232,9 +307,9 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
   # (with the target) and edges in (with the source). Only edges whose other
   # end is live: a deleted neighbour was listed under connects_to with its
   # title, as if it were still part of the graph.
-  defp context_for([], _keep_retired?), do: %{}
+  defp context_for([], _keep_retired?, _preserve?), do: %{}
 
-  defp context_for(ids, keep_retired?) do
+  defp context_for(ids, keep_retired?, preserve?) do
     out =
       from(e in Edge,
         join: n in Node,
@@ -245,6 +320,7 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
           {e.from_node_id,
            %{
              node_id: e.to_node_id,
+             change_id: n.change_id,
              edge_type: e.edge_type,
              rationale: e.rationale,
              title: n.title,
@@ -253,7 +329,7 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
            }}
       )
       |> Repo.all()
-      |> neighbours(keep_retired?)
+      |> neighbours(keep_retired?, preserve?)
 
     inc =
       from(e in Edge,
@@ -265,6 +341,7 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
           {e.to_node_id,
            %{
              node_id: e.from_node_id,
+             change_id: n.change_id,
              edge_type: e.edge_type,
              rationale: e.rationale,
              title: n.title,
@@ -273,18 +350,22 @@ defmodule DeciduousMcp.MCP.Tools.AskGraph do
            }}
       )
       |> Repo.all()
-      |> neighbours(keep_retired?)
+      |> neighbours(keep_retired?, preserve?)
 
     Map.new(ids, &{&1, {Map.get(out, &1, []), Map.get(inc, &1, [])}})
   end
 
-  # Groups the rows by result. The neighbour's status is selected only so a
-  # retired note can be left out; it is not part of the answer.
-  defp neighbours(rows, keep_retired?) do
+  # Legacy keeps its original filtering and shape. Preserve retains status
+  # and stable identity so supporting evidence can be interpreted and cited.
+  defp neighbours(rows, _keep_retired?, true) do
+    Enum.group_by(rows, &elem(&1, 0), fn {_id, n} -> n end)
+  end
+
+  defp neighbours(rows, keep_retired?, false) do
     rows
     |> Enum.reject(fn {_id, n} ->
       not keep_retired? and Nodes.retired_note?(n.node_type, n.status)
     end)
-    |> Enum.group_by(&elem(&1, 0), fn {_id, n} -> Map.delete(n, :status) end)
+    |> Enum.group_by(&elem(&1, 0), fn {_id, n} -> Map.drop(n, [:status, :change_id]) end)
   end
 end

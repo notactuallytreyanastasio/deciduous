@@ -11,6 +11,9 @@
 
 **[Documentation](https://deciduous.dev/tutorial/)**: joining a server, running one, and the workflow
 
+[Query and completion semantics](docs/QUERY_SEMANTICS.md): the proposed contract,
+experimental opt-in evidence-preserving reads, and local snapshot evaluation.
+
 **[Watch the Demo](https://asciinema.org/a/761574)** — a full session
 
 ---

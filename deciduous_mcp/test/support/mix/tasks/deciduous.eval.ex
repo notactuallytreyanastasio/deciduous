@@ -17,7 +17,7 @@ defmodule Mix.Tasks.Deciduous.Eval do
       mix deciduous.eval --json out.json
 
   `--mode` is `default`, `lean` or `both` (the default). `--json` writes the
-  first run printed.
+  single run in single-mode calls, or both named runs when mode is `both`.
 
   Runs in the test environment (set in mix.exs `cli/0`), because it needs
   the SQL sandbox to leave nothing behind and the test MCP client. The
@@ -99,7 +99,13 @@ defmodule Mix.Tasks.Deciduous.Eval do
         end
 
       if path = opts[:json] do
-        File.write!(path, Jason.encode_to_iodata!(hd(results), pretty: true))
+        report =
+          case results do
+            [single] -> single
+            [default, lean] -> %{default: default, lean: lean}
+          end
+
+        File.write!(path, Jason.encode_to_iodata!(report, pretty: true))
         Mix.shell().info("wrote #{path}")
       end
 

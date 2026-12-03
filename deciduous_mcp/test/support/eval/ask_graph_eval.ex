@@ -133,7 +133,8 @@ defmodule DeciduousMcp.Eval.AskGraph do
   @doc """
   The headline scores on which the lean read scored below the default read,
   as `[{metric, default, lean}]`; empty when lean is not worse on any.
-  Scores are compared on the main question set's summary.
+  Scores are compared on every question set's summary. A metric without
+  answerable questions is not a number and is not compared.
 
   Nodes with equal scores are ordered differently from one run to the next
   (the same default read, run twice, moves `t08` between R@10 0.0 and 0.5),
@@ -141,13 +142,28 @@ defmodule DeciduousMcp.Eval.AskGraph do
   questions`, without that being lean's doing. The adversarial pass count
   does not depend on the order and must not fall at all.
   """
-  def lean_regressions(%{summary: default}, %{summary: lean}) do
+  def lean_regressions(default, lean) do
+    main = summary_regressions(default.summary, lean.summary)
+
+    extra =
+      for set <- [:held_out, :probe, :rare_term],
+          d = default[set],
+          l = lean[set],
+          d != nil and l != nil,
+          {metric, before, after_score} <- summary_regressions(d.summary, l.summary),
+          do: {"#{set}.#{metric}", before, after_score}
+
+    main ++ extra
+  end
+
+  defp summary_regressions(default, lean) do
     slack = 1 / max(default.questions - default.adversarial, 1)
 
     ranked =
       for m <- @lean_ranked,
           d = Map.fetch!(default, m),
           l = Map.fetch!(lean, m),
+          is_number(d) and is_number(l),
           l < d - slack,
           do: {m, d, l}
 

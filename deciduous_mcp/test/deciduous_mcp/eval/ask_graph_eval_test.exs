@@ -101,6 +101,27 @@ defmodule DeciduousMcp.Eval.AskGraphEvalTest do
     assert AskGraph.lean_regressions(%{summary: nil_scores}, %{summary: nil_scores}) == []
   end
 
+  test "lean regression gate includes held-out, probe and rare-term evidence" do
+    score = %{
+      questions: 10,
+      adversarial: 0,
+      recall5: 0.9,
+      recall10: 0.9,
+      mrr: 0.9,
+      context_recall: 0.9,
+      adversarial_pass: 0
+    }
+
+    for set <- [:held_out, :probe, :rare_term] do
+      default = %{summary: score} |> Map.put(set, %{summary: score})
+      lean = %{summary: score} |> Map.put(set, %{summary: %{score | context_recall: 0.5}})
+
+      assert AskGraph.lean_regressions(default, lean) == [
+               {"#{set}.context_recall", 0.9, 0.5}
+             ]
+    end
+  end
+
   @tag :eval
   @tag timeout: 300_000
   test "ask_graph retrieval eval" do
