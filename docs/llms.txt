@@ -1,6 +1,6 @@
 # Deciduous
 
-> A decision graph for AI-assisted development. Agents and people write goals, options, decisions, actions and outcomes to a shared server (PostgreSQL behind an authenticated HTTP MCP endpoint), one workspace per repository. Deciduous 1.1.0.
+> A decision graph for AI-assisted development. Agents and people write goals, options, decisions, actions and outcomes to a shared server (PostgreSQL behind an authenticated HTTP MCP endpoint), one workspace per repository. Deciduous 1.2.0.
 
 Every page below is Markdown. The whole set in one file: https://deciduous.dev/llms-full.txt
 
