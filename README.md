@@ -11,6 +11,9 @@
 
 **[Documentation](https://deciduous.dev/tutorial/)**: joining a server, running one, and the workflow
 
+[Query and completion semantics](docs/QUERY_SEMANTICS.md): the proposed contract,
+experimental opt-in evidence-preserving reads, and local snapshot evaluation.
+
 **[Watch the Demo](https://asciinema.org/a/761574)** — a full session
 
 ---
@@ -185,8 +188,8 @@ An agent told to set this up should read
 On a VM with Docker, from the release that matches your CLI:
 
 ```bash
-curl -fLO https://github.com/notactuallytreyanastasio/deciduous/releases/download/v1.1.0/deciduous-mcp-docker.tar.gz
-curl -fLO https://github.com/notactuallytreyanastasio/deciduous/releases/download/v1.1.0/checksums.txt
+curl -fLO https://github.com/notactuallytreyanastasio/deciduous/releases/download/v1.2.0/deciduous-mcp-docker.tar.gz
+curl -fLO https://github.com/notactuallytreyanastasio/deciduous/releases/download/v1.2.0/checksums.txt
 grep deciduous-mcp-docker.tar.gz checksums.txt | sha256sum -c -
 tar -xzf deciduous-mcp-docker.tar.gz && cd deciduous-mcp-docker
 ./scripts/setup.sh

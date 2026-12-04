@@ -12,6 +12,25 @@ pub struct Release {
 /// All releases, newest first
 pub const RELEASES: &[Release] = &[
     Release {
+        version: "1.2.0",
+        highlights: &[
+            "Outcomes and observations are born completed; pulse lists bounded open work, nodes gains --status/--open/--json, and audit reports lifecycle drift with explicit opt-in repair commands. Existing graph statuses are not changed automatically",
+            "init --no-server remembers a git-only graph; the local MCP add_node now accepts parent_id, edge_type, rationale and status, validating them before writing",
+            "Claude Code SessionEnd imports work automatically unless disabled; transcript import attaches to session-logged goals, avoids duplicate logged actions/outcomes, joins short go-aheads and skips prompts that changed nothing and Deciduous's own model calls",
+            "transcript decisions proposes choices with verified transcript quotes; proposals accept/reject controls whether they enter the graph. Optional background derivation remains off unless configured",
+            "deciduous why <file>[:lines] follows commits to recorded decisions, chosen and rejected alternatives, and replacements, reporting gaps in commit coverage",
+            "The viewer shows all six statuses, open narratives, transcript evidence and file why links; local live reload preserves selection and focus",
+            "Named server tokens can be created, listed and revoked individually; check_activity records the token actor. Tokens still share access to every workspace",
+            "ask_graph detail: lean and retired-note filtering, plus query_nodes exclude_retired, are opt-in; deployment settings can override defaults. Decisions and other non-observation records are never hidden as retired notes",
+            "Experimental ask_graph evidence_mode: preserve keeps retired supporting context, typed rationales and stable references, reports omissions and offers expansion arguments. Existing response defaults are unchanged; applicability is not inferred",
+            "An external-snapshot evidence evaluator compares full, lean and preserve reads in a rolled-back local workspace, measuring bytes, evidence coverage and disclosed-ID expansion. Semantic correctness requires human review; preserve is not a recommended default",
+            "Default-versus-lean evaluation checks main, held-out, probe and rare-term suites, handles adversarial-only metrics and saves both JSON reports; Plug, db_connection and telemetry receive patch updates",
+            "A proposed query/completion contract separates completion, applicability and relevance; it implements no bulk closure or new graph relationships",
+            "Fixes include Linux local-server systemd startup, commands outside projects, viewer selection, DOT line breaks, completion broken pipes, backup location and clearer CLI errors; server dependency security updates and smaller crate packaging",
+            "bench/ compares agent behavior with no record, ADR files and the graph, including costs and limitations; the results do not establish that the graph beats ADR files",
+        ],
+    },
+    Release {
         version: "1.1.0",
         highlights: &[
             "`deciduous transcript import <path|session-id>` builds the graph from a Claude Code transcript: prompts become goals (verbatim), edit runs and commits become actions, test and build runs become outcomes with their exit and summary, the assistant's closing text an outcome; the agent did not have to log anything",
