@@ -120,7 +120,7 @@ Each person needs two things:
 - the base URL: `https://deciduous.example.com`, or `https://example.com/deciduous-mcp` for the path form. This is a base URL, without `/mcp`. The CLI adds the paths it needs, and only the agent's MCP client is given `<base>/mcp`.
 - the token: `DECIDUOUS_MCP_TOKEN` from `.env`, sent over a channel you trust.
 
-From there, each person follows [Join a server](quickstart.md). There is one token for the whole server. Read [what that means](#what-one-token-means) before you hand it out.
+From there, each person follows [Join a server](quickstart.md). Everyone can share the server's token, or each person can have a named token of their own. The server's token can also issue and revoke named tokens, so if you hand out named tokens, keep it to yourself. Read [what a token means](#what-one-token-means) before you hand one out.
 
 ## Use a managed PostgreSQL instead
 
@@ -155,15 +155,15 @@ The managed-database path was not run end to end for this page. The settings abo
 
 ## Without Docker
 
-The release also ships native server executables (`deciduous-mcp-linux-amd64` and `-linux-arm64`) with Erlang and Elixir built in, which run against any PostgreSQL. `deciduous_mcp/DEPLOY.md` in the repository covers the executable as the CLI installs it: a per-user service on a developer's machine (on Linux a systemd user unit under `~/.config/systemd/user`, which stops at logout unless lingering is on). It gives no system unit for a VM. The user unit that 1.1.0 writes on Linux also does not start: it puts `WorkingDirectory` in quotes, which systemd refuses as a fatal error. The fix (PR #330) ships in the next release. Until then, on a VM, use the Docker bundle above. The CLI's `remote setup --local` case is covered in [Without a shared server](local.md).
+The release also ships native server executables (`deciduous-mcp-linux-amd64` and `-linux-arm64`) with Erlang and Elixir built in, which run against any PostgreSQL. `deciduous_mcp/DEPLOY.md` in the repository covers the executable as the CLI installs it: a per-user service on a developer's machine (on Linux a systemd user unit under `~/.config/systemd/user`, which stops at logout unless lingering is on). It gives no system unit for a VM, so on a VM use the Docker bundle above. The CLI's `remote setup --local` case is covered in [Without a shared server](local.md).
 
 ## What one token means
 
-The bearer token is the server's only access control:
+Bearer tokens are the server's only access control:
 
-- **It covers every workspace on the server.** `X-Deciduous-Workspace` and the `workspace` argument route a request to a workspace; they do not authorize it. Anyone with the token can read and write every project on the server. If two teams must not see each other's graphs, run two servers.
-- **There are no per-user identities.** A node on the server records the branch its writer reported, and nothing about who wrote it. Checked with `/export`: the metadata holds `branch` and `confidence`, and there is no author field. Use branch names to tell agents apart (see [Many agents, one graph](teams.md)).
+- **Every token covers every workspace on the server.** `X-Deciduous-Workspace` and the `workspace` argument route a request to a workspace; they do not authorize it. Anyone with a token, named or not, can read and write every project on the server. If two teams must not see each other's graphs, run two servers.
+- **A named token is an identity, not a permission.** Since 1.2.0, `deciduous remote token create <name>`, run with the server's own token, prints a token for one person once; `remote token list` shows each with when it was last used, and `remote token revoke <name>` stops that one working. `check_activity` shows which token each recent writer used. A node still records only the branch its writer reported, not who wrote it: use branch names to tell agents apart (see [Many agents, one graph](teams.md)).
 - **`/events` also accepts the token as a `?token=` query parameter**, as a fallback for WebSocket clients that cannot set headers. Query strings end up in access logs, so turn off query logging on your proxy, or redact it.
-- **Rotating the token logs out everyone at once.** See [Rotate the token](operating.md#rotate-the-token).
+- **Rotating the server's token logs out everyone who uses it at once.** See [Rotate the token](operating.md#rotate-the-token). To cut off one person with a named token, revoke theirs.
 
 Backups, upgrades and rotation are covered in [Backups, upgrades, tokens](operating.md).

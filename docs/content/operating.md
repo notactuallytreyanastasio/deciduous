@@ -76,7 +76,7 @@ For the other two kinds of install (not run for this page):
 - A native server the CLI installed: edit `DECIDUOUS_MCP_TOKEN` in `~/.config/deciduous/server/.env`, then restart it with `launchctl kickstart -k gui/$(id -u)/dev.deciduous.server` on macOS or `systemctl --user restart deciduous-server.service` on Linux. The CLI on that machine reuses the token in `~/.config/deciduous/credentials`, so store the new one there too with `deciduous remote login --url http://127.0.0.1:<port>`, which checks the new token against the restarted server before storing it.
 - A Docker install the CLI made: edit the same `.env`, then rerun its setup with `DECIDUOUS_ENV_FILE=~/.config/deciduous/server/.env ~/.config/deciduous/server/bundle-1.1.0/deciduous-mcp-docker/scripts/setup.sh`, and `deciduous remote login --url http://127.0.0.1:<port>` as above.
 
-Once it restarts, the old token gets 401 and the new one works. Rotation logs out every client at once, but most commands do not say so. `remote status`, `remote pull`, `remote push` and `remote watch` fail and exit 1:
+Once it restarts, the old token gets 401 and the new one works. Rotation logs out every client using that token at once, but most commands do not say so. Named tokens are not affected; `deciduous remote token revoke <name>` cuts off one person. `remote status`, `remote pull`, `remote push` and `remote watch` fail and exit 1:
 
 ```
 Error: reached https://deciduous.example.com but the server rejected the token (401). Check DECIDUOUS_MCP_TOKEN.

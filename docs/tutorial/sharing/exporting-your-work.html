@@ -22,7 +22,7 @@
 <h2 id="a-server-on-this-machine">A server on this machine</h2>
 <p><code>remote setup --local</code> looks for a server this machine already has, and installs one if there is none.</p>
 <blockquote>
-<p><strong>On Linux, 1.1.0's <code>--local</code> does not finish on its own.</strong> With apt's PostgreSQL it needs a role with a password and <code>--database-url</code>, and the systemd unit it writes is refused until one line is edited; both are under <a href="#what-a-fresh-install-does">What a fresh install does</a>. The fix for the unit is PR #330, not yet released. <code>remote setup --docker-postgres</code> avoids both.</p>
+<p><strong>With apt's PostgreSQL, <code>--local</code> alone does not finish.</strong> It needs a role with a password and <code>--database-url</code>; see <a href="#what-a-fresh-install-does">What a fresh install does</a>. <code>remote setup --docker-postgres</code> avoids this. On Linux, 1.1.0 also wrote a systemd unit that does not start; 1.2.0 fixes it.</p>
 </blockquote>
 <p>On a machine that has one, it reuses it and changes nothing about it:</p>
 <div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text"><span class="cmd">$ deciduous remote setup --local</span>
@@ -44,7 +44,7 @@ it sends the logging instructions when it connects.
 </div><p>and <code>--database-url</code> against the same native server is accepted but ignored, with one line saying so: <code>Using the server already set up in ~/.config/deciduous/server/.env; its database and port stand</code>.</p>
 <p>The <code>Unchanged Claude Code already has a deciduous MCP server</code> line deserves a second look. <code>remote setup</code> registers its server with Claude Code at user scope only when <code>claude mcp get deciduous</code>, run in the project, finds no <code>deciduous</code> server in any scope: user, the project's <code>.mcp.json</code> (even one still waiting for approval), or local. If one is found, it is left alone even when it points somewhere else, and the &quot;Restart Claude Code&quot; advice below it will not fix that. Check with <code>claude mcp get deciduous</code>; the <a href="../clients.html">Claude Code section of Connect your agents</a> has the fix.</p>
 <h3 id="what-a-fresh-install-does">What a fresh install does</h3>
-<p>The output above was observed on a machine that already had a server. The steps below were run on Linux (debian:12 with systemd 252 and PostgreSQL 15 from apt, deciduous 1.1.0) and checked against <code>src/server.rs</code> and <code>src/local_server.rs</code>; the macOS service step was read, not run.</p>
+<p>The output above was observed on a machine that already had a server. The steps below were run on Linux (debian:12 with systemd 252 and PostgreSQL 15 from apt, deciduous 1.1.0 and 1.2.0) and checked against <code>src/server.rs</code> and <code>src/local_server.rs</code>; the macOS service step was read, not run.</p>
 <table>
 <thead>
 <tr>
@@ -90,7 +90,7 @@ Error: cannot connect to you@localhost:5432/deciduous: key :password not found i
 <div class="code-block"><div class="code-toolbar"><span>bash</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-bash">sudo -u postgres createuser --createdb --pwprompt $USER
 deciduous remote setup --database-url postgres://$USER:&lt;password&gt;@localhost:5432/deciduous
 </code></pre>
-</div><p>On debian:12 that created the database and got as far as the service step, which fails in 1.1.0 for the reason below.</p>
+</div><p>On debian:12, 1.2.0 created the database and finished setup.</p>
 <p>Before any of the steps, setup checks for a service manager. On Linux without a <code>systemctl --user</code> session (a container, WSL without systemd, a login without a user bus) it prints <code>Note systemd user services are not available here ...</code>, offers Docker if there is a terminal, and otherwise still installs the executable, prepares the database and writes <code>.env</code>, then stops with the command to run the server in the foreground and rerun setup.</p>
 <p>The native install, in order:</p>
 <ol>
@@ -111,7 +111,7 @@ deciduous remote setup --database-url postgres://$USER:&lt;password&gt;@localhos
 <li>
 <p>Writes <code>~/.config/deciduous/server/.env</code>, mode 600. This machine's file has these keys (values other than the secrets shown):</p>
 <div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">DECIDUOUS_SERVER_MODE=native
-DECIDUOUS_SERVER_VERSION=1.1.0
+DECIDUOUS_SERVER_VERSION=1.2.0
 DECIDUOUS_BIND_ADDRESS=127.0.0.1
 DECIDUOUS_PORT=4000
 DECIDUOUS_MCP_TOKEN='&lt;token&gt;'
@@ -124,33 +124,21 @@ DECIDUOUS_PREPARE_DATABASE=true
 </code></pre>
 </div></li>
 <li>
-<p>Installs a user service that starts at login and restarts on exit (<strong>on Linux this fails in 1.1.0</strong>; see below): a LaunchAgent <code>dev.deciduous.server</code> at <code>~/Library/LaunchAgents/dev.deciduous.server.plist</code> on macOS, a systemd user unit <code>deciduous-server.service</code> on Linux. The service definition carries only paths; the token and database URL stay in <code>.env</code>, which the server reads itself through <code>DECIDUOUS_ENV_FILE</code>. Output goes to <code>~/.config/deciduous/server/logs/server.log</code>. On Linux, user services stop at logout unless you run <code>loginctl enable-linger $USER</code>.</p>
+<p>Installs a user service that starts at login and restarts on exit: a LaunchAgent <code>dev.deciduous.server</code> at <code>~/Library/LaunchAgents/dev.deciduous.server.plist</code> on macOS, a systemd user unit <code>deciduous-server.service</code> on Linux. The service definition carries only paths; the token and database URL stay in <code>.env</code>, which the server reads itself through <code>DECIDUOUS_ENV_FILE</code>. Output goes to <code>~/.config/deciduous/server/logs/server.log</code>. On Linux, user services stop at logout unless you run <code>loginctl enable-linger $USER</code>.</p>
 </li>
 <li>
 <p>Waits for <code>/ready</code>, then stores the token in <code>~/.config/deciduous/credentials</code> if it differs from the one there, writes <code>[remote]</code>, and registers with Claude Code as above. Without Claude Code on <code>PATH</code> it prints <code>Note Claude Code not found; register the server in your client: http://127.0.0.1:&lt;port&gt;/mcp</code> instead.</p>
 </li>
 </ol>
-<p><strong>Linux: the service does not start in 1.1.0, or on main.</strong> The unit file the CLI writes puts <code>WorkingDirectory</code> in double quotes, and systemd refuses the whole unit. Fixed by <a href="https://github.com/notactuallytreyanastasio/deciduous/pull/330" rel="noopener">PR #330</a>, not yet merged or released as of 2026-11-08. Setup stops after writing <code>.env</code>:</p>
-<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">Error: `systemctl --user restart deciduous-server.service` failed: Failed to restart deciduous-server.service: Unit deciduous-server.service has a bad unit file setting.
-</code></pre>
-</div><p><code>systemd-analyze verify</code> (systemd 252) says why:</p>
-<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">/home/you/.config/systemd/user/deciduous-server.service:8: WorkingDirectory= path is not absolute: &quot;/home/you/.config/deciduous/server&quot;
-deciduous-server.service: Unit configuration has fatal error, unit will not be started.
-Unit deciduous-server.service has a bad unit file setting.
-</code></pre>
-</div><p>Until that is fixed, remove the quotes from that one line, start the service, and run setup again to finish connecting the project:</p>
-<div class="code-block"><div class="code-toolbar"><span>bash</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-bash">sed -i 's/^WorkingDirectory=&quot;\(.*\)&quot;$/WorkingDirectory=\1/' ~/.config/systemd/user/deciduous-server.service
-systemctl --user daemon-reload &amp;&amp; systemctl --user restart deciduous-server.service
-deciduous remote setup --local
-</code></pre>
-</div><p>Setup stopped before step 6, so without the last line the project has no <code>[remote]</code>, no stored token and no Claude Code entry. Run again, it finds the running server (<code>Found local server at http://127.0.0.1:&lt;port&gt;</code>), stores the token and writes <code>[remote]</code>. Checked on debian:12: before the edit <code>systemd-analyze verify</code> refuses the unit, after it the unit verifies clean. The quoted <code>ExecStart=</code> and <code>Environment=</code> lines are fine. macOS (launchd) is not affected.</p>
-<p>The edit does not last. Whenever the server is not answering (after a logout without linger, or <code>systemctl --user stop</code>), the next <code>remote setup --local</code> in any project prints <code>Starting the server at ..., which is not answering</code>, rewrites the unit with the quotes, and fails the same way. Repeat the <code>sed</code> and the restart.</p>
+<p><strong>Linux, 1.1.0 only:</strong> the unit 1.1.0 writes puts <code>WorkingDirectory</code> in double quotes, which systemd refuses, so setup stops after writing <code>.env</code> with <code>Unit deciduous-server.service has a bad unit file setting</code>. 1.2.0 writes it unquoted (<a href="https://github.com/notactuallytreyanastasio/deciduous/pull/330" rel="noopener">PR #330</a>). Upgrade the CLI and run <code>deciduous remote setup --local</code> again: it finds the server not answering, installs the 1.2.0 executable, rewrites the unit and finishes.</p>
 <p>The server binds <code>127.0.0.1</code> because <code>DECIDUOUS_BIND_ADDRESS</code> says so; a server started by hand without that setting listens on every interface. Every start re-runs the migrations (<code>DECIDUOUS_PREPARE_DATABASE=true</code>), and <code>deciduous update</code> in a project that writes to this server replaces an older executable and restarts the service. Docker installs are not upgraded by <code>update</code>.</p>
 <p>A database URL may carry <code>?sslmode=</code>. The CLI maps it onto the server's TLS settings: <code>require</code> → <code>DB_SSL=true DB_SSL_VERIFY=none</code>, <code>verify-ca</code> → <code>ca</code>, <code>verify-full</code> → <code>full</code>. <code>disable</code>, <code>allow</code> and <code>prefer</code> all turn TLS off; <code>prefer</code> does not mean &quot;try TLS&quot; here. Any other query parameter is refused rather than dropped. The meaning of each mode is on <a href="../architecture.html#tls-to-postgresql">Architecture</a>.</p>
-<p>The first log lines after a start say what the server is doing. From this machine's <code>server.log</code>:</p>
-<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">[info] Database TLS: off (DB_SSL unset or false)
+<p>After the runtime's install-path lines, each start logs what the server is doing. From a 1.2.0 <code>server.log</code> (set up with <code>--port 4517</code>):</p>
+<div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">[info] Migrations already up
+[info] Database TLS: off (DB_SSL unset or false)
 [info] Events.Listener: listening on graph_events
-[info] Running DeciduousMcp.Web.Router with Bandit 1.13.1 at 127.0.0.1:4000 (http)
+[info] Running DeciduousMcp.Web.Router with Bandit 1.14.1 at 127.0.0.1:4517 (http)
+[info] Deciduous MCP listening on port 4517
 </code></pre>
 </div><p>To remove a native install (from <code>DEPLOY.md</code>; the database is left in PostgreSQL):</p>
 <div class="code-block"><div class="code-toolbar"><span>bash</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-bash">launchctl bootout gui/$(id -u)/dev.deciduous.server      # macOS
@@ -159,7 +147,7 @@ systemctl --user disable --now deciduous-server.service  # Linux
 rm ~/.config/systemd/user/deciduous-server.service &amp;&amp; systemctl --user daemon-reload
 rm -r ~/.config/deciduous/server
 </code></pre>
-</div><p><code>DEPLOY.md</code> leaves out the unit file; <code>disable</code> only removes its <code>WantedBy</code> link, and <code>systemctl --user</code> keeps listing the unit until the file is gone. The stored token in <code>~/.config/deciduous/credentials</code> and each project's <code>[remote]</code> also stay behind.</p>
+</div><p><code>DEPLOY.md</code> leaves out the unit file; <code>disable</code> only removes its <code>WantedBy</code> link, and <code>systemctl --user list-unit-files</code> and <code>status</code> keep showing the unit, as <code>disabled</code>, until the file is gone. The stored token in <code>~/.config/deciduous/credentials</code> and each project's <code>[remote]</code> also stay behind.</p>
 <h3 id="one-token-per-machine">One token per machine</h3>
 <p>The CLI keeps exactly one stored token, in <code>~/.config/deciduous/credentials</code>, not one per server URL. If you write to a local server for some projects and to a team server for others, only one of them can use the stored token. Two things replace it without asking:</p>
 <ul>

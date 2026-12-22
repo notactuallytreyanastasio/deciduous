@@ -2,7 +2,7 @@
 
 # Architecture and trust
 
-The graph lives in PostgreSQL behind one server process. Agents reach that server over HTTPS MCP; the CLI reaches the same server, over the same HTTPS and token, through ordinary JSON endpoints (`/ops`, `/export`, `/events`) rather than MCP, sending each write from a local log of operations. Each developer's `.deciduous/deciduous.db` is a cache of the server's copy, not a second source of truth. One bearer token opens the whole server: every workspace, read and write.
+The graph lives in PostgreSQL behind one server process. Agents reach that server over HTTPS MCP; the CLI reaches the same server, over the same HTTPS and token, through ordinary JSON endpoints (`/ops`, `/export`, `/events`) rather than MCP, sending each write from a local log of operations. Each developer's `.deciduous/deciduous.db` is a cache of the server's copy, not a second source of truth. Any bearer token opens the whole server: every workspace, read and write.
 
 ## What runs where
 
@@ -69,7 +69,7 @@ A project with no `[remote]` is the exception: there the local database is the g
 
 ## The trust boundary
 
-The server has exactly one token, `DECIDUOUS_MCP_TOKEN`. It refuses to start without one or with one shorter than 32 bytes, and compares what clients present in constant time. Whoever holds it can read and write every workspace on that server, list them all, and read any node by id. There are no users, roles or per-workspace tokens.
+The server's own token is `DECIDUOUS_MCP_TOKEN`. It refuses to start without one or with one shorter than 32 bytes, and compares what clients present in constant time. Since 1.2.0 that token can also issue, list and revoke named tokens (`deciduous remote token`); the server keeps only their SHA-256. Whoever holds any live token can read and write every workspace on that server, list them all, and read any node by id. A named token lets `check_activity` show who wrote recently; it limits nothing. There are no read-only or per-workspace tokens.
 
 Workspaces separate graphs; they do not separate people.
 

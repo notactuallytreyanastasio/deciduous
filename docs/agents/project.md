@@ -27,7 +27,7 @@ Filter `claude mcp get`: unfiltered, it prints the registration's `Authorization
 
 Before any setup command, ask:
 
-1. **Which server?** Its base URL, for example `https://deciduous.example.com`. Do not make one up, do not assume `http://127.0.0.1:4000`, and do not pick `remote setup --local` because it needs no answer. `--local` installs a server and a background service on this machine; that is the user's decision, covered on [Local](content/local.md). (On Linux, 1.1.0's systemd unit for `--local` and `--database-url` does not start: systemd rejects its quoted `WorkingDirectory=`. The fix, [#330](https://github.com/notactuallytreyanastasio/deciduous/pull/330), is not yet released.)
+1. **Which server?** Its base URL, for example `https://deciduous.example.com`. Do not make one up, do not assume `http://127.0.0.1:4000`, and do not pick `remote setup --local` because it needs no answer. `--local` installs a server and a background service on this machine; that is the user's decision, covered on [Local](content/local.md).
 2. **Is the token already on this machine?** It is if `~/.config/deciduous/credentials` exists or `DECIDUOUS_MCP_TOKEN` is set. If not, the user gets it from whoever runs the server and stores it themselves:
    ```sh
    deciduous remote login --url https://deciduous.example.com
