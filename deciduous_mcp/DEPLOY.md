@@ -19,8 +19,7 @@ run the server itself:
   by URL). This is what `deciduous init` and `deciduous remote setup`
   install by default on one developer machine, as a launchd or systemd *user* service
   bound to loopback. This document gives no system unit for a VM. On Linux,
-  the user unit 1.1.0 writes does not start (see step 6 below); the fix is in
-  the next release.
+  the user unit 1.1.0 writes does not start; 1.2.0 fixes it (step 6 below).
 
 No PostgreSQL on this machine? `brew install postgresql@17 && brew services
 start postgresql@17` on macOS (Postgres.app works too), `sudo apt install
@@ -85,7 +84,7 @@ would do by hand:
 
    ```
    DECIDUOUS_SERVER_MODE=native
-   DECIDUOUS_SERVER_VERSION=1.1.0
+   DECIDUOUS_SERVER_VERSION=1.2.0
    DECIDUOUS_BIND_ADDRESS=127.0.0.1
    DECIDUOUS_PORT=24987
    DECIDUOUS_MCP_TOKEN='<at least 32 bytes>'
@@ -161,7 +160,7 @@ would do by hand:
    password and token in the plist would copy them into a second file, so
    the service passes only the path and the server reads the file itself.
    On Linux it is a systemd user unit at
-   `~/.config/systemd/user/deciduous-server.service`. This is the unit 1.1.0
+   `~/.config/systemd/user/deciduous-server.service`. This is the unit 1.2.0
    writes, character for character:
 
    ```ini
@@ -172,7 +171,7 @@ would do by hand:
    [Service]
    Environment="DECIDUOUS_ENV_FILE=/home/you/.config/deciduous/server/.env"
    Environment="DECIDUOUS_MCP_INSTALL_DIR=/home/you/.config/deciduous/server/runtime"
-   WorkingDirectory="/home/you/.config/deciduous/server"
+   WorkingDirectory=/home/you/.config/deciduous/server
    ExecStart="/home/you/.config/deciduous/server/bin/deciduous-mcp"
    Restart=always
    RestartSec=5
@@ -188,26 +187,11 @@ would do by hand:
    User services stop at logout unless lingering is on:
    `loginctl enable-linger $USER`.
 
-   **systemd refuses this unit, so a native server that 1.1.0 installs on
-   Linux does not start.** systemd does not accept quotes around
-   `WorkingDirectory`. `systemd-analyze verify` (systemd 252, Debian 12) on a
-   unit with a quoted `WorkingDirectory` prints:
-
-   ```
-   WorkingDirectory= path is not absolute: "/home/you/srv"
-   Unit configuration has fatal error, unit will not be started.
-   ```
-
-   The same unit with the quotes removed verifies clean. The fix, PR #330,
-   is not in 1.1.0 or yet in main; it ships in the next release. Until then,
-   edit the unit to remove the quotes from the `WorkingDirectory` line, run
-   `systemctl --user daemon-reload && systemctl --user restart
-   deciduous-server.service`, then run `deciduous remote setup --local` again:
-   setup stopped at the failed restart, before step 7, so the project has no
-   `[remote]`, no stored token and no Claude Code entry until it is rerun.
-   Only the unit file was checked, with `systemd-analyze`; the workaround was
-   not run in a real Linux login session. The `sed` line is on
-   [Without a shared server](../docs/content/local.md#a-server-on-this-machine).
+   1.1.0 wrote `WorkingDirectory` in double quotes, which systemd refuses
+   (`WorkingDirectory= path is not absolute`), so the server it installed on
+   Linux did not start. 1.2.0 writes it unquoted (PR #330). On a machine set
+   up by 1.1.0, upgrade the CLI and run `deciduous remote setup --local`
+   again: it installs the 1.2.0 executable, rewrites the unit and starts it.
 7. Wait for `http://127.0.0.1:<port>/ready` to answer 200. It checks the
    database and migrations; the first start unpacks the embedded runtime, so
    allow two minutes. The CLI then stores the token in
@@ -466,7 +450,7 @@ For another MCP client, use its supported secret or header configuration;
 is how CI passes a token.
 
 For clients on other machines, put a TLS reverse proxy in front of the server
-and use its HTTPS URL. Workspaces organize projects; the shared bearer token
+and use its HTTPS URL. Workspaces organize projects; any bearer token
 grants access across the server. Use separate deployments when teams need
 separate access boundaries.
 

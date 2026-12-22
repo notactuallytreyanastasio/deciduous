@@ -10,7 +10,7 @@ Every client connects to the same thing: `<base>/mcp` over Streamable HTTP, with
 | Workspace | `workspace` under `[remote]` | `my-app` |
 | Branch | the current git branch, passed on every write | `main` |
 
-Agents never need database credentials. One token opens every workspace on a server; see [Architecture](architecture.md).
+Agents never need database credentials. Any token opens every workspace on a server; see [Architecture](architecture.md).
 
 ## Claude Code
 

@@ -8,7 +8,7 @@ There are two fallbacks for when nobody runs a server you can join. `deciduous r
 
 `remote setup --local` looks for a server this machine already has, and installs one if there is none.
 
-> **On Linux, 1.1.0's `--local` does not finish on its own.** With apt's PostgreSQL it needs a role with a password and `--database-url`, and the systemd unit it writes is refused until one line is edited; both are under [What a fresh install does](#what-a-fresh-install-does). The fix for the unit is PR #330, not yet released. `remote setup --docker-postgres` avoids both.
+> **With apt's PostgreSQL, `--local` alone does not finish.** It needs a role with a password and `--database-url`; see [What a fresh install does](#what-a-fresh-install-does). `remote setup --docker-postgres` avoids this. On Linux, 1.1.0 also wrote a systemd unit that does not start; 1.2.0 fixes it.
 
  On a machine that has one, it reuses it and changes nothing about it:
 
@@ -39,7 +39,7 @@ The `Unchanged Claude Code already has a deciduous MCP server` line deserves a s
 
 ### What a fresh install does
 
-The output above was observed on a machine that already had a server. The steps below were run on Linux (debian:12 with systemd 252 and PostgreSQL 15 from apt, deciduous 1.1.0) and checked against `src/server.rs` and `src/local_server.rs`; the macOS service step was read, not run.
+The output above was observed on a machine that already had a server. The steps below were run on Linux (debian:12 with systemd 252 and PostgreSQL 15 from apt, deciduous 1.1.0 and 1.2.0) and checked against `src/server.rs` and `src/local_server.rs`; the macOS service step was read, not run.
 
 | Flag | Server runs as | Database |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ sudo -u postgres createuser --createdb --pwprompt $USER
 deciduous remote setup --database-url postgres://$USER:<password>@localhost:5432/deciduous
 ```
 
-On debian:12 that created the database and got as far as the service step, which fails in 1.1.0 for the reason below.
+On debian:12, 1.2.0 created the database and finished setup.
 
 Before any of the steps, setup checks for a service manager. On Linux without a `systemctl --user` session (a container, WSL without systemd, a login without a user bus) it prints `Note systemd user services are not available here ...`, offers Docker if there is a terminal, and otherwise still installs the executable, prepares the database and writes `.env`, then stops with the command to run the server in the foreground and rerun setup.
 
@@ -82,7 +82,7 @@ The native install, in order:
 
    ```text
    DECIDUOUS_SERVER_MODE=native
-   DECIDUOUS_SERVER_VERSION=1.1.0
+   DECIDUOUS_SERVER_VERSION=1.2.0
    DECIDUOUS_BIND_ADDRESS=127.0.0.1
    DECIDUOUS_PORT=4000
    DECIDUOUS_MCP_TOKEN='<token>'
@@ -94,45 +94,23 @@ The native install, in order:
    DECIDUOUS_PREPARE_DATABASE=true
    ```
 
-5. Installs a user service that starts at login and restarts on exit (**on Linux this fails in 1.1.0**; see below): a LaunchAgent `dev.deciduous.server` at `~/Library/LaunchAgents/dev.deciduous.server.plist` on macOS, a systemd user unit `deciduous-server.service` on Linux. The service definition carries only paths; the token and database URL stay in `.env`, which the server reads itself through `DECIDUOUS_ENV_FILE`. Output goes to `~/.config/deciduous/server/logs/server.log`. On Linux, user services stop at logout unless you run `loginctl enable-linger $USER`.
+5. Installs a user service that starts at login and restarts on exit: a LaunchAgent `dev.deciduous.server` at `~/Library/LaunchAgents/dev.deciduous.server.plist` on macOS, a systemd user unit `deciduous-server.service` on Linux. The service definition carries only paths; the token and database URL stay in `.env`, which the server reads itself through `DECIDUOUS_ENV_FILE`. Output goes to `~/.config/deciduous/server/logs/server.log`. On Linux, user services stop at logout unless you run `loginctl enable-linger $USER`.
 6. Waits for `/ready`, then stores the token in `~/.config/deciduous/credentials` if it differs from the one there, writes `[remote]`, and registers with Claude Code as above. Without Claude Code on `PATH` it prints `Note Claude Code not found; register the server in your client: http://127.0.0.1:<port>/mcp` instead.
 
-**Linux: the service does not start in 1.1.0, or on main.** The unit file the CLI writes puts `WorkingDirectory` in double quotes, and systemd refuses the whole unit. Fixed by [PR #330](https://github.com/notactuallytreyanastasio/deciduous/pull/330), not yet merged or released as of 2026-11-08. Setup stops after writing `.env`:
-
-```text
-Error: `systemctl --user restart deciduous-server.service` failed: Failed to restart deciduous-server.service: Unit deciduous-server.service has a bad unit file setting.
-```
-
-`systemd-analyze verify` (systemd 252) says why:
-
-```text
-/home/you/.config/systemd/user/deciduous-server.service:8: WorkingDirectory= path is not absolute: "/home/you/.config/deciduous/server"
-deciduous-server.service: Unit configuration has fatal error, unit will not be started.
-Unit deciduous-server.service has a bad unit file setting.
-```
-
-Until that is fixed, remove the quotes from that one line, start the service, and run setup again to finish connecting the project:
-
-```bash
-sed -i 's/^WorkingDirectory="\(.*\)"$/WorkingDirectory=\1/' ~/.config/systemd/user/deciduous-server.service
-systemctl --user daemon-reload && systemctl --user restart deciduous-server.service
-deciduous remote setup --local
-```
-
-Setup stopped before step 6, so without the last line the project has no `[remote]`, no stored token and no Claude Code entry. Run again, it finds the running server (`Found local server at http://127.0.0.1:<port>`), stores the token and writes `[remote]`. Checked on debian:12: before the edit `systemd-analyze verify` refuses the unit, after it the unit verifies clean. The quoted `ExecStart=` and `Environment=` lines are fine. macOS (launchd) is not affected.
-
-The edit does not last. Whenever the server is not answering (after a logout without linger, or `systemctl --user stop`), the next `remote setup --local` in any project prints `Starting the server at ..., which is not answering`, rewrites the unit with the quotes, and fails the same way. Repeat the `sed` and the restart.
+**Linux, 1.1.0 only:** the unit 1.1.0 writes puts `WorkingDirectory` in double quotes, which systemd refuses, so setup stops after writing `.env` with `Unit deciduous-server.service has a bad unit file setting`. 1.2.0 writes it unquoted ([PR #330](https://github.com/notactuallytreyanastasio/deciduous/pull/330)). Upgrade the CLI and run `deciduous remote setup --local` again: it finds the server not answering, installs the 1.2.0 executable, rewrites the unit and finishes.
 
 The server binds `127.0.0.1` because `DECIDUOUS_BIND_ADDRESS` says so; a server started by hand without that setting listens on every interface. Every start re-runs the migrations (`DECIDUOUS_PREPARE_DATABASE=true`), and `deciduous update` in a project that writes to this server replaces an older executable and restarts the service. Docker installs are not upgraded by `update`.
 
 A database URL may carry `?sslmode=`. The CLI maps it onto the server's TLS settings: `require` → `DB_SSL=true DB_SSL_VERIFY=none`, `verify-ca` → `ca`, `verify-full` → `full`. `disable`, `allow` and `prefer` all turn TLS off; `prefer` does not mean "try TLS" here. Any other query parameter is refused rather than dropped. The meaning of each mode is on [Architecture](content/architecture.md#tls-to-postgresql).
 
-The first log lines after a start say what the server is doing. From this machine's `server.log`:
+After the runtime's install-path lines, each start logs what the server is doing. From a 1.2.0 `server.log` (set up with `--port 4517`):
 
 ```text
+[info] Migrations already up
 [info] Database TLS: off (DB_SSL unset or false)
 [info] Events.Listener: listening on graph_events
-[info] Running DeciduousMcp.Web.Router with Bandit 1.13.1 at 127.0.0.1:4000 (http)
+[info] Running DeciduousMcp.Web.Router with Bandit 1.14.1 at 127.0.0.1:4517 (http)
+[info] Deciduous MCP listening on port 4517
 ```
 
 To remove a native install (from `DEPLOY.md`; the database is left in PostgreSQL):
@@ -145,7 +123,7 @@ rm ~/.config/systemd/user/deciduous-server.service && systemctl --user daemon-re
 rm -r ~/.config/deciduous/server
 ```
 
-`DEPLOY.md` leaves out the unit file; `disable` only removes its `WantedBy` link, and `systemctl --user` keeps listing the unit until the file is gone. The stored token in `~/.config/deciduous/credentials` and each project's `[remote]` also stay behind.
+`DEPLOY.md` leaves out the unit file; `disable` only removes its `WantedBy` link, and `systemctl --user list-unit-files` and `status` keep showing the unit, as `disabled`, until the file is gone. The stored token in `~/.config/deciduous/credentials` and each project's `[remote]` also stay behind.
 
 ### One token per machine
 

@@ -370,7 +370,7 @@ Superseded: #4 "Token bucket in Redis, over the fixed window"</span></pre>
   <h2>Know this before you run it</h2>
   <div class="honest">
     <ul>
-      <li><strong>The token is the only access control.</strong> Anyone holding a server's token can read and write every workspace on it. There are no per-user accounts, so run a separate server for each group that must not see another group's graphs.</li>
+      <li><strong>Tokens are the only access control.</strong> Anyone holding a server's token, or a named token it issued, can read and write every workspace on it. Named tokens tell people apart; they do not limit them, so run a separate server for each group that must not see another group's graphs.</li>
       <li><strong>Joining a server does not always fix your agent's connection.</strong> If Claude Code already has a server named <code>deciduous</code>, setup leaves that registration alone, even when it points somewhere else. Check with <code>claude mcp get deciduous</code>; <a href="tutorial/quickstart.html">the quickstart</a> shows how to fix it.</li>
       <li><strong>Detaching a document does not remove it from the server.</strong> <a href="tutorial/operating.html">Backups, upgrades, tokens</a> has the SQL that does.</li>
       <li><strong>The server image is built on your machine.</strong> No prebuilt image is published, so the first <code>setup.sh</code> compiles the server, which takes a while.</li>

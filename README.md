@@ -199,13 +199,14 @@ tar -xzf deciduous-mcp-docker.tar.gz && cd deciduous-mcp-docker
 published, so the first run takes a while), starts PostgreSQL 17 and the
 server on `127.0.0.1`, and waits for `/ready`. The token is in `.env`. Put
 an HTTPS proxy in front that passes WebSocket upgrades (Caddy does by default),
-and hand out the URL and token. One token opens every workspace on
-the server; there are no per-user accounts.
+and hand out the URL and token. Every token opens every workspace on
+the server: `deciduous remote token create <name>` gives a person a token
+of their own that can be revoked alone, but it does not limit what they
+can read or write.
 
 [Run a server](https://deciduous.dev/tutorial/run-a-server.html) covers the
 proxy and a managed PostgreSQL with verified TLS. The native executable ships
-too, but no system unit is documented for a VM, and the user unit 1.1.0
-writes on Linux does not start (below); use the Docker bundle on a VM. [Backups, upgrades, tokens](https://deciduous.dev/tutorial/operating.html)
+too, but no system unit is documented for a VM; use the Docker bundle on a VM. [Backups, upgrades, tokens](https://deciduous.dev/tutorial/operating.html)
 covers what to back up, a tested restore, token rotation, and removing a
 document that should never have been attached (`doc detach` does not).
 `deciduous_mcp/DEPLOY.md` has every setting.
@@ -215,10 +216,6 @@ document that should never have been attached (`doc detach` does not).
 `deciduous remote setup --local` runs the same server on your own machine as
 a launchd or systemd user service, against PostgreSQL on localhost:5432
 (`--database-url` for another, `--docker-postgres` to have Docker run one).
-On Linux, 1.1.0's systemd unit does not start (systemd rejects its quoted
-`WorkingDirectory=`); use `--docker-postgres` or run the server by hand until
-the fix in [#330](https://github.com/notactuallytreyanastasio/deciduous/pull/330)
-is released.
 `DECIDUOUS_NO_SERVER=1 deciduous init` skips the server altogether and
 shares the graph through a git-tracked `.deciduous/graph.json` and
 `deciduous sync`. Both are described in

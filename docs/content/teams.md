@@ -99,7 +99,7 @@ What the fields mean, as observed:
 
 - `sessions` is every (session, branch) pair that wrote in the last five minutes, not every running agent. An agent that has only read does not appear.
 - `client` is the name the MCP client sent in `initialize` (`docs-work` was the probe client that produced this output); the CLI shows as `deciduous CLI`.
-- The CLI's session is named after the repository's root commit (`cli:` plus its first characters), so every clone and worktree of one repository shows as one CLI session. `link` and `status` writes record `branch: null`.
+- The CLI's session is named after the repository's root commit (`cli:` plus its first characters), so every clone and worktree of one repository shows as one CLI session, unless they write with different named tokens: then the token's name is added (`cli:<root>:<name>`). `link` and `status` writes record `branch: null`.
 - `branches` lists the latest node on each branch, newest first, writers included, whether or not anyone is writing now. `branches` (the argument) sets how many, default 20; `branches_total` says how many exist.
 
 Nothing in it is a lock. Until 1.0.8 the server took a ten-second lease per (workspace, branch) and refused a second writer; it stopped one-shot clients from writing after themselves and could not stop the CLI, so it was removed. Two sessions writing `agent-api` at the same moment both got `"Node created and linked"`. Every write is atomic on its own; `log_decision`, `capture_conversation_turn` and `close_thread` are each one transaction.

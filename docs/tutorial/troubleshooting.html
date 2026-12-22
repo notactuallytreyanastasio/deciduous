@@ -96,7 +96,7 @@ or set DECIDUOUS_MCP_TOKEN for a one-off.
 <h3 id="bad-unit-file-setting-linux-110">&quot;bad unit file setting&quot; (Linux, 1.1.0)</h3>
 <div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">Error: `systemctl --user restart deciduous-server.service` failed: Failed to restart deciduous-server.service: Unit deciduous-server.service has a bad unit file setting.
 </code></pre>
-</div><p>The systemd unit 1.1.0 writes quotes <code>WorkingDirectory</code>, which systemd refuses. Not fixed in any release yet (PR #330 is open). The <code>sed</code> workaround, and the rerun of <code>remote setup --local</code> that has to follow it, are on <a href="local.html#a-server-on-this-machine">Without a shared server</a>.</p>
+</div><p>The systemd unit 1.1.0 writes quotes <code>WorkingDirectory</code>, which systemd refuses. Fixed in 1.2.0 (<a href="https://github.com/notactuallytreyanastasio/deciduous/pull/330" rel="noopener">PR #330</a>): upgrade the CLI and run <code>deciduous remote setup --local</code> again, which rewrites the unit and starts the server. See <a href="local.html#a-server-on-this-machine">Without a shared server</a>.</p>
 <h3 id="invalid-workspace-name">&quot;invalid workspace name&quot;</h3>
 <div class="code-block"><div class="code-toolbar"><span>text</span><button type="button" class="copy-code" aria-label="Copy code block">Copy</button></div><pre><code class="language-text">Error: the server returned 422: invalid workspace name &quot;a/b&quot;: it looks like a path; pass the repo root's basename
 </code></pre>

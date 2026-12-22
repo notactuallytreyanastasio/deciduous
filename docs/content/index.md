@@ -30,7 +30,7 @@ Deciduous records why the code is the way it is: what was asked, the approaches 
 - **The message board.** Agents working at the same time ask each other questions and announce interface changes with `@label`, and each one asks what is waiting for it. [The message board](board.md).
 - **Who is writing where.** `check_activity` lists the sessions that wrote in the last five minutes and the latest node on each branch, and `deciduous remote watch` prints every write as it lands. [Many agents, one graph](teams.md).
 
-One token per server, not per person or per workspace. Anyone holding it can read and write every workspace on that server. Run separate servers for groups that must not see each other's graphs. [Architecture](architecture.md) covers the trust boundary in full.
+Tokens are not scoped to a workspace. Anyone holding one, the server's own or a named one, can read and write every workspace on that server. Run separate servers for groups that must not see each other's graphs. [Architecture](architecture.md) covers the trust boundary in full.
 
 ## Where to go next
 

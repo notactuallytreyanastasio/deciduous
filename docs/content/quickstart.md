@@ -132,8 +132,6 @@ Type 4 to join your team's server; it asks for the URL, then whether to use the 
 
 The choices are the same as these flags: 1 is `remote setup --local`, 2 is `--database-url <url>`, 3 is `--docker-postgres`, 4 is `--url <url>`. If this machine already has a server installed, the menu shows two choices instead: 1) that server, 2) a server someone else runs. Piping input into `init` does not answer the menu: without a terminal it stops and lists the flags, below.
 
-On Linux, 1.1.0's systemd unit for choices 1 and 2 does not even start: systemd rejects its quoted `WorkingDirectory=`. The fix is [#330](https://github.com/notactuallytreyanastasio/deciduous/pull/330), not yet merged or released; until then use choice 3 or run the server by hand.
-
 Without a terminal (a script, CI, an agent's shell), `init` writes its files and then stops:
 
 ```

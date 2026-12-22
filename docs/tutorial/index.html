@@ -45,7 +45,7 @@
 <li><strong>The message board.</strong> Agents working at the same time ask each other questions and announce interface changes with <code>@label</code>, and each one asks what is waiting for it. <a href="board.html">The message board</a>.</li>
 <li><strong>Who is writing where.</strong> <code>check_activity</code> lists the sessions that wrote in the last five minutes and the latest node on each branch, and <code>deciduous remote watch</code> prints every write as it lands. <a href="teams.html">Many agents, one graph</a>.</li>
 </ul>
-<p>One token per server, not per person or per workspace. Anyone holding it can read and write every workspace on that server. Run separate servers for groups that must not see each other's graphs. <a href="architecture.html">Architecture</a> covers the trust boundary in full.</p>
+<p>Tokens are not scoped to a workspace. Anyone holding one, the server's own or a named one, can read and write every workspace on that server. Run separate servers for groups that must not see each other's graphs. <a href="architecture.html">Architecture</a> covers the trust boundary in full.</p>
 <h2 id="where-to-go-next">Where to go next</h2>
 <ul>
 <li><strong>Your team already has a server:</strong> <a href="quickstart.html">Quickstart</a>. From install to your first node, with your agent writing to the same workspace.</li>

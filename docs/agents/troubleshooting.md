@@ -119,7 +119,7 @@ Error: cannot connect to you@localhost:5432/deciduous: key :password not found i
 Error: `systemctl --user restart deciduous-server.service` failed: Failed to restart deciduous-server.service: Unit deciduous-server.service has a bad unit file setting.
 ```
 
-The systemd unit 1.1.0 writes quotes `WorkingDirectory`, which systemd refuses. Not fixed in any release yet (PR #330 is open). The `sed` workaround, and the rerun of `remote setup --local` that has to follow it, are on [Without a shared server](content/local.md#a-server-on-this-machine).
+The systemd unit 1.1.0 writes quotes `WorkingDirectory`, which systemd refuses. Fixed in 1.2.0 ([PR #330](https://github.com/notactuallytreyanastasio/deciduous/pull/330)): upgrade the CLI and run `deciduous remote setup --local` again, which rewrites the unit and starts the server. See [Without a shared server](content/local.md#a-server-on-this-machine).
 
 ### "invalid workspace name"
 
